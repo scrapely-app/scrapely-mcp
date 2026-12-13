@@ -824,7 +824,7 @@ wheels = [
 
 [[package]]
 name = "scrapely-mcp"
-version = "0.3.17"
+version = "0.3.20"
 source = { editable = "." }
 dependencies = [
     { name = "anyio" },

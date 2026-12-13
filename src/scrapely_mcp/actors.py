@@ -255,6 +255,10 @@ def tool_mode(standby: bool, mcp_path: str | None, schema: dict | None) -> str:
 # Keyed per credential and reference (like _not_found): a hit only ever serves the
 # view the same caller got from the API, never another caller's.
 _cache: TTLCache[tuple[str, str], ActorDefinition] = TTLCache(500, 1800)
+# A public Actor seen by someone other than its owner: kept briefly, so an Actor that
+# goes private stops being served to non-owners within a minute.
+PUBLIC_CACHE_TTL_SECS = 60
+_public_cache: TTLCache[tuple[str, str], ActorDefinition] = TTLCache(500, PUBLIC_CACHE_TTL_SECS)
 # Tool-list lookups (remember_miss) that found no Actor, per credential and reference,
 # so repeated misses (e.g. a long ?actors= list of made-up names) do not each call
 # the API. Direct calls always look again, so a just-created Actor is found.
@@ -264,6 +268,7 @@ _not_found: TTLCache[tuple[str, str], bool] = TTLCache(2000, NOT_FOUND_TTL_SECS)
 
 def clear_cache() -> None:
     _cache.clear()
+    _public_cache.clear()
     _not_found.clear()
 
 
@@ -271,6 +276,8 @@ async def get_definition(api: ApiClient, ref: str, *, remember_miss: bool = Fals
     caller = None
     cache_key = (token_fingerprint(api.token), ref)
     hit = _cache.get(cache_key)
+    if hit is None:
+        hit = _public_cache.get(cache_key)
     if hit is not None:
         caller = await get_caller(api)
         if hit.is_public:
@@ -295,8 +302,10 @@ async def get_definition(api: ApiClient, ref: str, *, remember_miss: bool = Fals
     owner_view = "hasSuccessfulBuild" in actor or (
         caller is not None and caller.user_id is not None and caller.user_id == definition.user_id
     )
-    if not (definition.is_public and owner_view):
+    if not definition.is_public:
         _cache.set(cache_key, definition)
+    elif not owner_view:
+        _public_cache.set(cache_key, definition)
     return definition
 
 

@@ -2,10 +2,9 @@
 
 All notable changes to this project will be documented in this file.
 
-## [0.3.17] - 2026-11-11
+## [0.3.20] - 2026-12-13
 
-- README: one-click install buttons for Claude, Cursor, VS Code, VS Code Insiders and Kiro, setup commands for Claude Code, Codex CLI and Gemini CLI, and privacy and support links.
-- Agent skill `scrapely-scrape` in `skills/`, also shipped in the Cursor plugin.
+- A stand-alone server (no `SCRAPELY_CONSOLE_BASE_URL`) links the dashboard, https://my.scrape.ly/billing/subscription, in its run-limit and out-of-credit texts instead of https://scrape.ly/billing/subscription, which is a 404.
 
 ## [0.3.16] - 2026-11-10
 

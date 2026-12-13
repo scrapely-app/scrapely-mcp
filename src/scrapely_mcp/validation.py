@@ -21,6 +21,7 @@ from referencing import Registry
 from referencing.exceptions import Unresolvable
 
 from .errors import ValidationFailure
+from .log import log
 
 _DROP_KEYWORDS = ("pattern", "patternProperties", "format", "$schema")
 _SUBSCHEMA_LISTS = ("anyOf", "allOf", "oneOf")
@@ -432,6 +433,7 @@ class ArgValidator:
                 key=lambda e: (len(e.path), list(map(str, e.path))),
             )
         except Unresolvable as exc:
+            log.warning("tool input schema has an unresolvable reference", reason=str(exc)[:300])
             raise ValidationFailure(
                 [
                     {
@@ -439,7 +441,7 @@ class ArgValidator:
                         "instancePath": "",
                         "schemaPath": "#",
                         "params": {},
-                        "message": f"the tool's input schema has an unresolvable reference: {exc}",
+                        "message": "the tool's input schema could not be resolved",
                     }
                 ]
             ) from exc

@@ -272,7 +272,8 @@ async def _mcp_tools_text(cc: CallContext, definition) -> str:
     try:
         url = mcp_server_url(cc.settings.standby_base_url, definition.username, definition.name, definition.mcp_path)
     except UnsafeMcpUrl as exc:
-        return f"The Actor's MCP endpoint is not usable: {exc}."
+        log.soft_fail("MCP-server Actor endpoint refused", actor=definition.full_name, reason=str(exc))
+        return "The Actor's MCP endpoint is not usable."
     try:
         tools = await remote.list_remote_tools(url, cc.api.token, cc.settings.max_remote_tool_list_bytes)
     except RemoteUnreachable as exc:
@@ -386,7 +387,9 @@ async def _call_remote(cc: CallContext, definition, tool_name: str, arguments: d
     try:
         url = mcp_server_url(cc.settings.standby_base_url, definition.username, definition.name, definition.mcp_path)
     except UnsafeMcpUrl as exc:
-        raise ToolError(f"The MCP endpoint of {definition.full_name} is not usable: {exc}.", user=False) from exc
+        raise ToolError(
+            f"The MCP endpoint of {definition.full_name} is not usable.", user=False, detail=str(exc)
+        ) from exc
     try:
         result = await remote.call_remote_tool(url, cc.api.token, tool_name, arguments)
     except remote.RemoteResponseTooLarge as exc:

@@ -13,6 +13,8 @@ from urllib.parse import urlsplit
 
 DEFAULT_PUBLIC_API_ORIGIN = "https://api.scrape.ly"
 DEFAULT_SITE_ORIGIN = "https://scrape.ly"
+# The dashboard (billing, settings, runs). The landing site has no /billing page.
+DEFAULT_CONSOLE_ORIGIN = "https://my.scrape.ly"
 DEFAULT_STORE_URL = "https://scrape.ly/store"
 # The public Scrape.ly docs: search reads <docs>/search-index.json, fetch reads <docs>/<page>.md.
 DEFAULT_DOCS_URL = "https://scrape.ly/docs"
@@ -142,7 +144,7 @@ class Settings:
     issuer: str = DEFAULT_PUBLIC_API_ORIGIN
     store_url: str = DEFAULT_SITE_ORIGIN
     site_url: str = DEFAULT_SITE_ORIGIN
-    console_base_url: str = DEFAULT_SITE_ORIGIN
+    console_base_url: str = DEFAULT_CONSOLE_ORIGIN
     console_token_prefix: str = ""
     standby_base_url: str = DEFAULT_PUBLIC_API_ORIGIN
     report_problem_blocked: list[str] = field(default_factory=list)
@@ -241,7 +243,7 @@ def load_settings() -> Settings:
         issuer=compute_issuer(),
         store_url=store,
         site_url=strip_slash(_env("SCRAPELY_SITE_URL") or site),
-        console_base_url=strip_slash(_env("SCRAPELY_CONSOLE_BASE_URL") or site),
+        console_base_url=strip_slash(_env("SCRAPELY_CONSOLE_BASE_URL") or DEFAULT_CONSOLE_ORIGIN),
         console_token_prefix=(_env("SCRAPELY_CONSOLE_TOKEN_PREFIX") or "").strip(),
         standby_base_url=strip_slash(_env("SCRAPELY_STANDBY_BASE_URL") or api_base),
         report_problem_blocked=[s.strip().lower() for s in blocked_raw.split(",") if s.strip()],
