@@ -1,5 +1,7 @@
 # scrapely-mcp
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-scrapely-app-scrapely-mcp-6059547e/badge.svg)](https://www.tensorblock.co/mcp/servers/github-scrapely-app-scrapely-mcp-6059547e)
+
 [![scrapely-app/scrapely-mcp MCP server](https://glama.ai/mcp/servers/scrapely-app/scrapely-mcp/badges/score.svg)](https://glama.ai/mcp/servers/scrapely-app/scrapely-mcp)
 
 <!-- mcp-name: ly.scrape/scrapely-mcp-server -->
