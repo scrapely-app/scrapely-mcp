@@ -39,7 +39,15 @@
         "eventDescriptionsNote": { "type": "string" },
         "platformUsageIncluded": {
           "type": "boolean",
-          "$comment": "PAY_PER_EVENT only: true = compute, proxy and browser usage is included in the event prices; false = billed on top"
+          "$comment": "PAY_PER_EVENT only: true = compute, proxy and browser usage is included in the event prices (except browser runs when browserUsagePaidByUser is true); false = billed on top"
+        },
+        "browserUsagePaidByUser": {
+          "type": "boolean",
+          "$comment": "only with platformUsageIncluded true, sent only when true: runs that render pages in a browser also pay their platform usage at the plan's rates"
+        },
+        "platformUsageNote": {
+          "type": "string",
+          "$comment": "sent with browserUsagePaidByUser: the exception in plain words"
         },
         "estUsageUsdPer1000": {
           "type": "number",
@@ -47,7 +55,7 @@
         },
         "estTotalUsdPer1000": {
           "type": "number",
-          "$comment": "per-result event price x 1,000 plus estUsageUsdPer1000 (included: the event price alone)"
+          "$comment": "per-result event price x 1,000 plus estUsageUsdPer1000 (included: the event price alone; with browserUsagePaidByUser: runs without a browser)"
         }
       },
       "required": ["model"]

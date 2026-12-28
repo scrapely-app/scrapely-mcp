@@ -92,6 +92,15 @@ def model_of(info: dict | None) -> str:
 # usageEstimate (metered paid Actors): measured usage at Free-plan rates, last 30 days.
 
 
+# browserUsagePaidByUser: the same sentence as the Store's Pricing section
+# (scrapely-server services/storeAgentFormat.ts), plus where it is billed.
+BROWSER_USAGE_NOTE = (
+    "Platform usage is included, except when a run renders pages in a browser: such runs also pay their "
+    "platform usage (compute, browser, proxy) at your plan's rates, on top of the event prices."
+)
+BROWSER_TOTAL_NOTE = "The total of about {total} per 1,000 results is for runs without a browser; runs that render pages in a browser cost more."
+
+
 def usage_included(actor: dict, info: dict | None = None) -> bool:
     info = current_pricing(actor) if info is None else info
     if model_of(info) != "PAY_PER_EVENT" or not info:
@@ -195,12 +204,23 @@ def usage_fields(actor: dict, info: dict | None, user_tier: str) -> dict[str, An
         return {}
     included = usage_included(actor, info)
     out: dict[str, Any] = {"platformUsageIncluded": included}
+    # browserUsagePaidByUser (Web Scraper style Actors): usage is included except in runs
+    # that open a real browser (Chrome mode), which pay their usage at plan rates on top.
+    cur = actor.get("currentPricingInfo")
+    browser_paid = included and (info.get("browserUsagePaidByUser") is True or (isinstance(cur, dict) and cur.get("browserUsagePaidByUser") is True))
+    if browser_paid:
+        out["browserUsagePaidByUser"] = True
     primary = _primary_result_price(info, user_tier)
     usage = None if included else usage_per_1000(actor)
     if usage is not None:
         out["estUsageUsdPer1000"] = round(usage, 4)
     if primary is not None and (included or usage is not None):
         out["estTotalUsdPer1000"] = round(primary * 1000 + (usage or 0), 4)
+    if browser_paid:
+        # The exception in plain words in the structured data too, so an agent that reads
+        # only the JSON does not take platformUsageIncluded: true as "no usage ever".
+        total = out.get("estTotalUsdPer1000")
+        out["platformUsageNote"] = BROWSER_USAGE_NOTE + (" " + BROWSER_TOTAL_NOTE.format(total=_usd(total)) if total is not None else "")
     return out
 
 
@@ -231,6 +251,15 @@ def usage_text(fields: dict) -> str:
     if "platformUsageIncluded" not in fields:
         return ""
     total = fields.get("estTotalUsdPer1000")
+    if fields["platformUsageIncluded"] and fields.get("browserUsagePaidByUser") is True:
+        text = (
+            "Platform usage is included in the price, except in runs that open a real browser (for example Chrome mode): "
+            "those also pay their platform usage (compute, browser, proxy traffic per GB) at your plan's rates on top "
+            "of the event prices. AI (LLM) tokens, if the Actor uses them, are billed separately."
+        )
+        if total is not None:
+            text += f" About {_usd(total)} per 1,000 results in total for runs without a browser; browser runs cost more."
+        return text
     if fields["platformUsageIncluded"]:
         text = (
             "Platform usage (compute, proxy, browser) is included in the price; "
@@ -253,6 +282,12 @@ def _usage_short(p: dict) -> str:
     if "platformUsageIncluded" not in p:
         return ""
     total = p.get("estTotalUsdPer1000")
+    if p["platformUsageIncluded"] and p.get("browserUsagePaidByUser") is True:
+        tail = f"; about {_usd(total)} per 1,000 results in total without a browser" if total is not None else ""
+        return (
+            "; platform usage included, except in runs that open a real browser (Chrome mode), which pay "
+            f"compute, browser and proxy GB at your plan's rates on top{tail}"
+        )
     if p["platformUsageIncluded"]:
         tail = f" (about {_usd(total)} per 1,000 results in total)" if total is not None else ""
         return "; platform usage included" + tail

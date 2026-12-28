@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.3.21] - 2026-12-28
+
+- Pricing text for Actors whose usage is included except in real-browser runs (`browserUsagePaidByUser`, for example the website crawler in Chrome mode): the price now says that runs which open a real browser pay their platform usage (compute, browser, proxy traffic per GB) at the plan's rates on top of the event prices, instead of "platform usage included". The estimated total per 1,000 results is labelled as the total for runs without a browser. The `browserUsagePaidByUser: true` field is added to the price data of these Actors. The structured `pricing` of `search-actors` and `fetch-actor-details` also carries a `platformUsageNote` for these Actors, saying the same in plain words, so a client that reads only the JSON does not take `platformUsageIncluded: true` as "no usage ever". Other Actors' prices are unchanged.
+
+- `fetch-scrapely-docs` refuses URLs whose path has a `.` or `..` segment, a backslash or an encoded slash, dot or backslash (`%2f`, `%2e`, `%5c`), and it no longer follows redirects blindly: each redirect (at most 3) must again point at an allowed docs page over https, otherwise the call fails like a URL outside the docs. Before, a docs URL that climbed out of the docs path with `..` passed the check and fetched another page on the docs host.
+
 ## [0.3.20] - 2026-12-13
 
 - A stand-alone server (no `SCRAPELY_CONSOLE_BASE_URL`) links the dashboard, https://my.scrape.ly/billing/subscription, in its run-limit and out-of-credit texts instead of https://scrape.ly/billing/subscription, which is a 404.

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import urljoin, urlsplit, urlunsplit
 
 import httpx
 
@@ -200,6 +200,25 @@ async def search_docs(cc: CallContext, args: dict) -> dict:
     return result
 
 
+# Percent-encoded slash, dot and backslash. A client or server may decode them
+# into path separators or dot segments after the prefix check, so they are
+# refused outright instead of being decoded here.
+_ENCODED_PATH_CHARS = re.compile(r"%(2f|2e|5c)", re.IGNORECASE)
+MAX_REDIRECTS = 3
+
+
+def _path_is_plain(path: str) -> bool:
+    """No backslash, no encoded slash/dot/backslash and no "." or ".." segment.
+
+    httpx removes dot segments before it sends a request, so a path that starts
+    with the docs prefix and then climbs out of it would pass a prefix check
+    but fetch a page outside the docs.
+    """
+    if "\\" in path or _ENCODED_PATH_CHARS.search(path):
+        return False
+    return not any(seg in (".", "..") for seg in path.split("/"))
+
+
 def doc_url_allowed(url: str, docs_url: str) -> bool:
     """https pages on crawlee.dev, or at or under the Scrape.ly docs URL (scrape.ly/docs by default)."""
     try:
@@ -209,6 +228,8 @@ def doc_url_allowed(url: str, docs_url: str) -> bool:
     except ValueError:
         return False
     if parts.scheme != "https" or parts.username or parts.password or "@" in parts.netloc:
+        return False
+    if not _path_is_plain(parts.path):
         return False
     if (parts.hostname or "").lower() == CRAWLEE_DOC_HOST and port is None:
         return True
@@ -227,23 +248,45 @@ def markdown_url(url: str) -> str:
     return urlunsplit((parts.scheme, parts.netloc, path, parts.query, ""))
 
 
+def _not_allowed(cc: CallContext) -> ToolError:
+    return ToolError(
+        f"Only documentation pages under {cc.settings.docs_url} and https://{CRAWLEE_DOC_HOST} can be fetched."
+        + (" Find pages with search-scrapely-docs." if cc.has("search-scrapely-docs") else "")
+    )
+
+
+async def _get_checked(cc: CallContext, client: httpx.AsyncClient, md: str) -> httpx.Response:
+    """GET `md`, following at most MAX_REDIRECTS redirects, each checked like the requested URL."""
+    target = md
+    for _ in range(MAX_REDIRECTS + 1):
+        resp = await client.get(target, headers={"User-Agent": USER_AGENT})
+        location = resp.headers.get("location") or ""
+        if not resp.is_redirect or not location:
+            return resp
+        try:
+            target = urljoin(target, location)
+        except ValueError:
+            raise _not_allowed(cc) from None
+        if not doc_url_allowed(target, cc.settings.docs_url):
+            raise _not_allowed(cc)
+    raise ToolError(f"Fetching {md} failed: too many redirects.", user=False)
+
+
 async def fetch_docs(cc: CallContext, args: dict) -> dict:
     url = str(args.get("url") or "").strip()
     if not doc_url_allowed(url, cc.settings.docs_url):
-        raise ToolError(
-            f"Only documentation pages under {cc.settings.docs_url} and https://{CRAWLEE_DOC_HOST} can be fetched."
-            + (" Find pages with search-scrapely-docs." if cc.has("search-scrapely-docs") else "")
-        )
+        raise _not_allowed(cc)
     parts = urlsplit(url)
     md = markdown_url(urlunsplit((parts.scheme, parts.netloc, parts.path, parts.query, "")))
     content = page_cache.get(md)
     if content is None:
         try:
-            async with httpx.AsyncClient(timeout=FETCH_TIMEOUT, follow_redirects=True) as client:
-                resp = await client.get(md, headers={"User-Agent": USER_AGENT})
-        except httpx.HTTPError as exc:
+            async with httpx.AsyncClient(timeout=FETCH_TIMEOUT, follow_redirects=False) as client:
+                resp = await _get_checked(cc, client, md)
+        except (httpx.HTTPError, httpx.InvalidURL) as exc:
             raise ToolError(f"Fetching {url} failed. Try again later.", user=False, detail=str(exc)) from exc
-        if resp.status_code >= 400:
+        # A 3xx left here had no usable Location: no page to show.
+        if resp.status_code >= 300:
             raise ToolError(f"Fetching {url} failed with HTTP status {resp.status_code}.", user=False, http_status=resp.status_code)
         content = resp.text
         page_cache.set(md, content)
